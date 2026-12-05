@@ -2,7 +2,7 @@
 set -e
 CONTENTS="${1:-.}"
 if [ ! -d "$CONTENTS/plugins" ] && [ ! -d "$CONTENTS/themes" ]; then
-  echo "ATTENZIONE: $CONTENTS non sembra una cartella wp-content (manca plugins/). Lancia dallo 'contents'."; exit 1
+  echo "ATTENZIONE: $CONTENTS non sembra una cartella wp-content (manca plugins/). Lancia dalla cartella 'contents'."; exit 1
 fi
 MU="$CONTENTS/mu-plugins"
 rm -rf "$MU/accesskit"
@@ -16,21 +16,8 @@ cat > "$MU/accesskit-load.php" <<'LOADEREOF'
 <?php
 /**
  * AccessKit — mu-plugin loader.
- *
- * Installa AccessKit senza wp-admin e senza WP-CLI. In mu-plugins/ servono:
- *   - accesskit/            (la cartella del plugin)
- *   - accesskit-load.php    (questo file)
- *   - accesskit-key.php     (una riga: define('ACCESSKIT_LICENSE_KEY', 'AK-...'))
- *
- * Cosa fa:
- *   - carica il plugin da mu-plugins/accesskit/accesskit.php;
- *   - inietta la license key del sito (se non già impostata);
- *   - esegue una sola volta il bootstrap di attivazione (impostazioni, site_id,
- *     cron heartbeat giornaliero, pagina "Dichiarazione di accessibilità");
- *   - invia subito un primo heartbeat, così il sito compare nella piattaforma.
- *
- * I file mu-plugin si caricano in ordine alfabetico: accesskit-key.php prima di
- * accesskit-load.php, quindi la costante è già definita.
+ * Carica il plugin, inietta license key + endpoint, bootstrap di attivazione,
+ * e invia l'heartbeat finché il primo non va a buon fine.
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -46,21 +33,26 @@ add_action(
 		if ( ! class_exists( 'AccessKit_Plugin' ) || ! class_exists( 'AccessKit_Settings' ) ) {
 			return;
 		}
-
-		// Inietta la license key se definita e non ancora impostata.
+		$up = array();
 		if ( defined( 'ACCESSKIT_LICENSE_KEY' ) && ACCESSKIT_LICENSE_KEY && ! AccessKit_Settings::get( 'license_key' ) ) {
-			AccessKit_Settings::update( array( 'license_key' => ACCESSKIT_LICENSE_KEY ) );
+			$up['license_key'] = ACCESSKIT_LICENSE_KEY;
 		}
-
-		// Bootstrap una sola volta per versione (equivale all'hook di attivazione).
-		if ( get_option( 'accesskit_mu_bootstrapped' ) === ACCESSKIT_VERSION ) {
-			return;
+		if ( defined( 'ACCESSKIT_API_ENDPOINT' ) && ACCESSKIT_API_ENDPOINT && AccessKit_Settings::get( 'api_endpoint' ) !== ACCESSKIT_API_ENDPOINT ) {
+			$up['api_endpoint'] = ACCESSKIT_API_ENDPOINT;
 		}
-		AccessKit_Plugin::activate();
+		if ( $up ) {
+			AccessKit_Settings::update( $up );
+		}
+		if ( get_option( 'accesskit_mu_bootstrapped' ) !== ACCESSKIT_VERSION ) {
+			AccessKit_Plugin::activate();
+			update_option( 'accesskit_mu_bootstrapped', ACCESSKIT_VERSION, false );
+		}
 		if ( class_exists( 'AccessKit_Heartbeat' ) ) {
-			AccessKit_Heartbeat::send(); // primo contatto immediato con la piattaforma
+			$st = AccessKit_Settings::state();
+			if ( empty( $st['last_heartbeat'] ) ) {
+				AccessKit_Heartbeat::send();
+			}
 		}
-		update_option( 'accesskit_mu_bootstrapped', ACCESSKIT_VERSION, false );
 	},
 	1
 );
@@ -69,6 +61,7 @@ cat > "$MU/accesskit-key.php" <<'KEYEOF'
 <?php
 defined( 'ABSPATH' ) || exit;
 define( 'ACCESSKIT_LICENSE_KEY', 'AK-D0B9EECDD08E86E3216E93B5' );
+define( 'ACCESSKIT_API_ENDPOINT', 'https://oktiechvdqymbnvkrbry.supabase.co/functions/v1' );
 KEYEOF
 echo "OK: AccessKit installato come mu-plugin in $MU"
 ls -la "$MU"
