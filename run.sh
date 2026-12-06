@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 echo "######################################################"
-echo "# STEP B3 — Anteprima in /contents (la verifico io) 11:51 #"
+echo "# STEP C — Diagnostica multi-nodo           11:57    #"
 echo "######################################################"
 D="staging.primamonza.it"
-DOC="$HOME/www/$D/current"
-DEST="$DOC/contents/ak-check.html"
-if [ ! -d "$DOC/contents" ]; then echo "ERRORE: $DOC/contents non trovata"; exit 1; fi
-echo "-> genero l'anteprima dal render col plugin..."
-curl -s -m 12 http://localhost/ -H "Host: $D" -H 'X-Forwarded-Proto: https' > "$DEST"
-echo "   salvati $(wc -c < "$DEST") byte in contents/ak-check.html"
+echo "## 1) Quali nodi hanno gia' il plugin (render diretto per-nodo)"
+for n in 01 02 03 04 05 06 07; do
+  host="sites-$n.quotidiani.nkcloud.lan"
+  c=$(curl -s -m 6 "http://$host/" -H "Host: $D" -H 'X-Forwarded-Proto: https' 2>/dev/null | grep -c -i 'accesskit')
+  if [ -z "$c" ]; then c="(irraggiungibile)"; fi
+  echo "   sites-$n -> occorrenze accesskit: $c"
+done
 echo
-echo "Link (aprilo tu, e lo controllo anche io):"
-echo "   https://$D/contents/ak-check.html"
+echo "## 2) SSH da qui verso un altro nodo (key-based, senza password)"
+ssh -o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no quotidiano@sites-02.quotidiani.nkcloud.lan 'hostname' 2>&1 | head -3
+echo
+echo "## 3) Chiavi SSH presenti per quotidiano"
+ls -la ~/.ssh 2>/dev/null | head
+echo
+echo "== fine STEP C =="
