@@ -17,6 +17,8 @@ add_action( 'init', function () {
 	$up = array();
 	if ( defined( 'ACCESSKIT_LICENSE_KEY' ) && ACCESSKIT_LICENSE_KEY && ! AccessKit_Settings::get( 'license_key' ) ) { $up['license_key'] = ACCESSKIT_LICENSE_KEY; }
 	if ( defined( 'ACCESSKIT_API_ENDPOINT' ) && ACCESSKIT_API_ENDPOINT && AccessKit_Settings::get( 'api_endpoint' ) !== ACCESSKIT_API_ENDPOINT ) { $up['api_endpoint'] = ACCESSKIT_API_ENDPOINT; }
+	// Posizione widget: a sinistra (evita il video ADS a destra), accanto all'icona cookie.
+	if ( AccessKit_Settings::get( 'widget_position' ) !== 'bottom-left' ) { $up['widget_position'] = 'bottom-left'; }
 	if ( $up ) { AccessKit_Settings::update( $up ); }
 	if ( get_option( 'accesskit_mu_bootstrapped' ) !== ACCESSKIT_VERSION ) {
 		AccessKit_Plugin::activate();
@@ -102,4 +104,3 @@ while read -r dom; do
 done <<< "$SITES"
 echo
 echo "=== RISULTATO $(hostname): installati=$inst  saltati=$skip ==="
-echo "Nota: widget e correzioni attivi. Per renderli visibili al pubblico serve purgare la cache del sito."
